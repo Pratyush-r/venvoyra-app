@@ -89,7 +89,8 @@ function decorate(agent, data, c, provenance) {
 /**
  * @param file  path or URL of the cache file (tests point it elsewhere)
  * @param log   where fallback reasons go (server log only, never the response)
- * lookup(agent, ctx, template) -> the decorated saved answer, or null (then use the rule-based fallback)
+ * lookup(agent, ctx, template, { first }) -> the decorated saved answer, or null (then use the rule-based fallback).
+ *   first: true when the saved answer is served before trying the AI (the panel), so the log does not blame the AI
  */
 export function createDemoCache({ file = DEFAULT_CACHE_FILE, log = (m) => console.warn(m) } = {}) {
   let loaded = null
@@ -102,17 +103,17 @@ export function createDemoCache({ file = DEFAULT_CACHE_FILE, log = (m) => consol
     return loaded
   }
   return {
-    lookup(agent, ctx, template) {
+    lookup(agent, ctx, template, { first = false } = {}) {
       const c = load()
       if (!c.ok) {
         if (!warned) { log(`[model] demo cache unavailable (${c.reason}); using the rule-based fallback.`); warned = true }
         return null
       }
       const m = matchesScenario(c.match, ctx, template)
-      if (!m.ok) { log(`[model] ${agent}: not the ${c.scenario} demo (${m.reason}); using the rule-based fallback.`); return null }
+      if (!m.ok) { if (!first) log(`[model] ${agent}: not the ${c.scenario} demo (${m.reason}); using the rule-based fallback.`); return null }
       const data = c.answers[agent]
       if (!data) { log(`[model] ${agent}: no usable saved answer for ${c.scenario}; using the rule-based fallback.`); return null }
-      log(`[model] ${agent}: AI unavailable; serving the saved ${c.scenario} answer (generated ${c.generatedAt}).`)
+      log(`[model] ${agent}: ${first ? 'demo request' : 'AI unavailable'}; serving the saved ${c.scenario} answer (generated ${c.generatedAt}).`)
       const provenance = { source: 'demo_cache', cached: true, scenario: c.scenario, generatedAt: c.generatedAt }
       return { data: decorate(agent, structuredClone(data), c, provenance), provenance }
     },

@@ -1,11 +1,203 @@
 {
   "template": "kitchen",
   "name": "Local B2C: cloud kitchen, salon, tuition centre",
-  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Every numeric field is null on purpose: Person 4 must fill each one from a source (with a link) before the customer panel can run. Never fill them from memory.",
+  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Ranges are filled from the sources listed per profile (filled 2026-12-05); 'derivation' says how each range was worked out and 'confidence' how strong the evidence is. income = personal or household income in rupees per month; monthly_spend = rupees per month on food delivery orders; purchase_frequency = delivery orders per month; order_value = rupees per order (a buyer's spend is orders x order value, kept inside monthly_spend). Sources are secondary (news, aggregators, company surveys): re-check against primary data (Redseer, Statista/Rakuten, company filings) before relying on them.",
   "profiles": [
-    { "id": "late_shift_it_t1", "name": "Late-shift IT professional (Tier 1)" },
-    { "id": "working_couple_t1", "name": "Working couple (Tier 1)" },
-    { "id": "hostel_student", "name": "Hostel student" },
-    { "id": "family_weekend_t1", "name": "Family ordering on weekends (Tier 1)" }
+    {
+      "id": "late_shift_it_t1",
+      "name": "Late-shift IT professional (Tier 1)",
+      "income": [
+        38300,
+        152400
+      ],
+      "monthly_spend": [
+        1000,
+        5000
+      ],
+      "order_value": [
+        200,
+        500
+      ],
+      "purchase_frequency": [
+        5,
+        10
+      ],
+      "current_alternative": "Food delivery apps (Swiggy runs a 'Late Night Eats' service for 4,000+ office locations, 10 PM to 5 AM)",
+      "pays_today": 428,
+      "price_sensitivity": null,
+      "confidence": "fair",
+      "derivation": "Income: software engineer pay in Chennai from AmbitionBox (Rs 4.6 lakh/yr = Rs 38,300/month) to Levels.fyi average total compensation (Rs 18.29 lakh/yr = Rs 1,52,400/month). Frequency: LocalCircles Jan 2026, the 5-10 orders a month band (16% of respondents). Spend: frequency x order value Rs 200-500 (Expert Market Research: 53.85% spend Rs 200-500 per order). pays_today: FY24 average order value Rs 428.",
+      "source": "AmbitionBox via upGrad; Levels.fyi 2025 salary heatmap; LocalCircles food aggregator survey Jan 2026; Expert Market Research; Swiggy/Zomato FY24 metrics; Swiggy Late Night Eats",
+      "url": "https://localcircles.com/a/press/page/food-aggregator-survey-jan-2026",
+      "sources": [
+        {
+          "what": "Chennai software engineer average Rs 4.6 lakh/yr (AmbitionBox)",
+          "url": "https://www.upgrad.com/blog/average-it-engineer-salary-in-india-2023-from-beginners-to-experienced"
+        },
+        {
+          "what": "Chennai software engineer average total compensation Rs 18.29 lakh/yr (Levels.fyi)",
+          "url": "https://www.storyboard18.com/amp/how-it-works/bengaluru-software-engineers-earn-nearly-4x-more-than-those-in-ahmedabad-report-83862.htm"
+        },
+        {
+          "what": "Orders per month bands",
+          "url": "https://localcircles.com/a/press/page/food-aggregator-survey-jan-2026"
+        },
+        {
+          "what": "53.85% spend Rs 200-500 per order",
+          "url": "https://www.expertmarketresearch.com/articles/consumer-spending-habits-on-food-delivery-apps"
+        },
+        {
+          "what": "Average order value Rs 428, March 2024",
+          "url": "https://datawrapper.dwcdn.net/dTluu/3"
+        },
+        {
+          "what": "Late Night Eats for office workers",
+          "url": "https://www.restaurantindia.in/news/restaurant-india-news-swiggy-introduces-late-night-eats-across-4000-office-locations-in-india.n16635"
+        }
+      ]
+    },
+    {
+      "id": "working_couple_t1",
+      "name": "Working couple (Tier 1)",
+      "income": [
+        76600,
+        176000
+      ],
+      "monthly_spend": [
+        1300,
+        6700
+      ],
+      "order_value": [
+        428,
+        669
+      ],
+      "purchase_frequency": [
+        3,
+        10
+      ],
+      "current_alternative": "Home-cooked meals, delivery apps on busy days",
+      "pays_today": 428,
+      "price_sensitivity": null,
+      "confidence": "fair",
+      "derivation": "Income: two salaried earners, 2 x Chennai software engineer average (AmbitionBox Rs 38,300/month) to 2 x Indeed software engineer average (Rs 10,51,509/yr = Rs 88,000/month). Frequency: LocalCircles household bands 3-5 and 5-10 orders a month. Spend: frequency x order value Rs 428 (FY24 average) to Rs 669 (Q1 FY26 platform average), rounded. Alternative: LocalCircles, 22% prefer home-cooked meals.",
+      "source": "AmbitionBox via upGrad; Indeed salaries; LocalCircles Jan 2026; Swiggy/Zomato FY24 metrics; Outlook Business Q1 FY26",
+      "url": "https://localcircles.com/a/press/page/food-aggregator-survey-jan-2026",
+      "sources": [
+        {
+          "what": "Chennai software engineer average Rs 4.6 lakh/yr (AmbitionBox)",
+          "url": "https://www.upgrad.com/blog/average-it-engineer-salary-in-india-2023-from-beginners-to-experienced"
+        },
+        {
+          "what": "Software engineer average Rs 10,51,509/yr",
+          "url": "https://in.indeed.com/career/software-engineer/salaries"
+        },
+        {
+          "what": "Household orders per month bands",
+          "url": "https://localcircles.com/a/press/page/food-aggregator-survey-jan-2026"
+        },
+        {
+          "what": "Average order value Rs 428, March 2024",
+          "url": "https://datawrapper.dwcdn.net/dTluu/3"
+        },
+        {
+          "what": "Platform average order value Rs 669, Q1 FY26",
+          "url": "https://www.outlookbusiness.com/start-up/explainers/swiggy-vs-zomato-q1-fy26-growth-soars-but-profit-paths-split-in-indias-food-delivery-space"
+        }
+      ]
+    },
+    {
+      "id": "hostel_student",
+      "name": "Hostel student",
+      "income": [
+        2000,
+        14200
+      ],
+      "monthly_spend": [
+        150,
+        1500
+      ],
+      "order_value": [
+        150,
+        300
+      ],
+      "purchase_frequency": [
+        1,
+        5
+      ],
+      "current_alternative": "Campus food",
+      "pays_today": null,
+      "price_sensitivity": null,
+      "confidence": "weak",
+      "derivation": "Income (allowance): Ashoka University study, the top of its Rs 1,000-1,999 allowance band (Rs 2,000; a Rs 1,000 floor built students who spent more than their whole allowance on delivery), to the Feb 2026 campus survey's median monthly spend of Rs 14,200 excluding tuition (opt-in, company-run). Frequency: LocalCircles bands 1-2 and 3-5 orders a month. Spend: frequency x Rs 150-300, the order value magicpin's CEO cites for affordability-focused users. Alternative: Ashoka study, students on Rs 1,000-1,999 spend most on campus food.",
+      "source": "Ashoka University budgeting study; campus money survey 2026; LocalCircles Jan 2026; Business Today (magicpin order values)",
+      "url": "https://www.businesstoday.in/magazine/deep-dive/story/why-food-delivery-companies-are-targeting-value-conscious-consumers-508731-2025-12-30",
+      "sources": [
+        {
+          "what": "Allowance bands and campus food spend",
+          "url": "https://www.slideshare.net/slideshow/personal-budgeting-trends-of-undergraduate-students-at-ashoka-university/85845944"
+        },
+        {
+          "what": "Median monthly spend Rs 14,200 excl. tuition, 4,180 students",
+          "url": "https://spndai.netlify.app/blog/campus-money-survey-2026/"
+        },
+        {
+          "what": "Orders per month bands",
+          "url": "https://localcircles.com/a/press/page/food-aggregator-survey-jan-2026"
+        },
+        {
+          "what": "Order value Rs 150-300 for affordability-focused users",
+          "url": "https://www.businesstoday.in/magazine/deep-dive/story/why-food-delivery-companies-are-targeting-value-conscious-consumers-508731-2025-12-30"
+        }
+      ]
+    },
+    {
+      "id": "family_weekend_t1",
+      "name": "Family ordering on weekends (Tier 1)",
+      "income": [
+        36000,
+        118300
+      ],
+      "monthly_spend": [
+        1300,
+        3300
+      ],
+      "order_value": [
+        428,
+        669
+      ],
+      "purchase_frequency": [
+        3,
+        5
+      ],
+      "current_alternative": "Home-cooked meals on weekdays",
+      "pays_today": 428,
+      "price_sensitivity": null,
+      "confidence": "fair",
+      "derivation": "Income (household): Home Credit Great Indian Wallet 2025, metro average Rs 36,000/month (lower-middle class), to PRICE/Tata ICE 360 'Breakout' city tier, Rs 14.2 lakh/yr = Rs 1,18,300/month. Frequency: LocalCircles 3-5 orders a month band, which matches one order per weekend. Spend: frequency x Rs 428-669 average order value, rounded.",
+      "source": "Home Credit Great Indian Wallet 2025; PRICE/Tata ICE 360 2025-26 via ThePrint; LocalCircles Jan 2026; Swiggy/Zomato order values",
+      "url": "https://theprint.in/economy/a-new-price-tata-report-proves-indias-big-6-cities-arent-where-the-real-money-is/3038982/",
+      "sources": [
+        {
+          "what": "Average monthly income Rs 36,000 in metros",
+          "url": "https://www.business-standard.com/india-news/financial-goals-india-lower-middle-class-wallet-earnings-125061700800_1.html"
+        },
+        {
+          "what": "Breakout tier average household income Rs 14.2 lakh/yr",
+          "url": "https://theprint.in/economy/a-new-price-tata-report-proves-indias-big-6-cities-arent-where-the-real-money-is/3038982/"
+        },
+        {
+          "what": "Household orders per month bands",
+          "url": "https://localcircles.com/a/press/page/food-aggregator-survey-jan-2026"
+        },
+        {
+          "what": "Average order value Rs 428, March 2024",
+          "url": "https://datawrapper.dwcdn.net/dTluu/3"
+        },
+        {
+          "what": "Platform average order value Rs 669, Q1 FY26",
+          "url": "https://www.outlookbusiness.com/start-up/explainers/swiggy-vs-zomato-q1-fy26-growth-soars-but-profit-paths-split-in-indias-food-delivery-space"
+        }
+      ]
+    }
   ]
 }

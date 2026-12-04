@@ -84,7 +84,17 @@ test('3. panel: when the AI is unavailable, the demo request gets the saved pane
   assert.equal(json.data.status, 'ok')
   assert.equal(json.data.optimal, loadDemoCache().answers.panel.optimal)
   assert.match(json.data.label, /^Saved demo\./)
-  assert.match(json.data.label, /ILLUSTRATIVE/) // built on placeholder profiles, and it says so
+  assert.doesNotMatch(json.data.label, /ILLUSTRATIVE/) // re-recorded on the sourced audience library (Dec 2026)
+})
+
+test('3b. panel: the demo request gets the saved panel at once, with no model call, even when the AI is up', async (t) => {
+  quiet(t)
+  let calls = 0
+  const counting = async (opts) => { calls++; return fake(LIVE)(opts) }
+  const post = await serve(t, createRouter({ complete: counting, audit: () => silent, demoCache: createDemoCache({ log: silent }) }))
+  const { json } = await post('/panel', demoBody())
+  assert.equal(json.data.provenance.source, 'demo_cache')
+  assert.equal(calls, 0)
 })
 
 test('4. committee: when the AI fails, the demo request gets the saved committee', async (t) => {

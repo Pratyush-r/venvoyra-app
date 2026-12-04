@@ -319,11 +319,19 @@ const person = (a) => ({ tooCheap: 50, cheap: 80, expensive: 120, tooExpensive: 
 const panelFake = ({ step1 = () => person(), step2 = () => ({ would_buy: true, first_month_orders: 4, reason: 'Good value', would_change_mind: 'A rival at half price' }) } = {}) =>
   async (opts) => ({ data: opts.messages.length === 1 ? step1(opts) : step2(opts), meta: { provider: 'fake', model: 'test-1', ms: 1 } })
 
-test('the audience library ships with profile names only: nothing is invented', () => {
+test('the audience library: every sourced profile cites its sources with links and says how its ranges were derived', () => {
   for (const t of TEMPLATES) {
     const profiles = audienceLibrary(t)
     assert.ok(profiles.length >= 3)
-    assert.ok(profiles.every((p) => !isSourced(p)), `${t}: no profile may be marked sourced until Person 4 fills it`)
+    assert.ok(profiles.some(isSourced), `${t}: at least one profile is sourced`)
+    for (const p of profiles.filter(isSourced)) {
+      assert.match(p.url ?? '', /^https:\/\//, `${t}/${p.id}: url`)
+      assert.ok(p.sources?.length && p.sources.every((s) => /^https:\/\//.test(s.url) && s.what), `${t}/${p.id}: sources[] with what + url`)
+      assert.ok(p.derivation?.length > 40, `${t}/${p.id}: derivation`)
+      assert.notEqual(p.confidence, 'unsourced', `${t}/${p.id}: marked unsourced but has every range`)
+    }
+    // a profile left unsourced says so, so nobody mistakes a gap for a value
+    for (const p of profiles.filter((x) => !isSourced(x))) assert.equal(p.confidence, 'unsourced', `${t}/${p.id}`)
   }
 })
 test('seats are allocated by weight and always add up to the total', () => {
@@ -346,9 +354,45 @@ test('individuals are built in code, inside the profile ranges, and repeat with 
 test('out-of-order answers and answers far outside the persons spending are dropped', () => {
   assert.equal(answersAreValid(person(), 100), true)
   assert.equal(answersAreValid(person({ cheap: 130 }), 100), false) // out of order
-  assert.equal(answersAreValid(person({ tooExpensive: 900 }), 100), false) // far above their spending
-  assert.equal(answersAreValid(person({ tooCheap: 5 }), 100), false) // far below
+  assert.equal(answersAreValid(person({ tooExpensive: 900 }), 100), false) // too expensive above 5x their spending
+  assert.equal(answersAreValid(person({ tooCheap: 1, cheap: 4 }), 100), false) // a bargain under 0.05x their spending
   assert.equal(answersAreValid(person({ tooCheap: 0 }), 100), false)
+})
+test('a buyer paying far more today can still call a low price "too cheap" (live-run regression)', () => {
+  // a dental clinic paying Rs 4,437 a month for software, asked about booking software (Dec 2026 live run)
+  assert.equal(answersAreValid({ tooCheap: 499, cheap: 1199, expensive: 2999, tooExpensive: 4999 }, 4437), true)
+  // a couple whose usual delivery order is Rs 549, asked about one bowl
+  assert.equal(answersAreValid({ tooCheap: 110, cheap: 160, expensive: 240, tooExpensive: 320 }, 549), true)
+})
+test('with an order_value range, spend is orders x order value, inside monthly_spend, so the typical price is real', () => {
+  const p = sourced('k', { monthly_spend: [1000, 5000], purchase_frequency: [5, 10], order_value: [200, 500] })
+  for (const x of buildIndividuals(p, 200, rng(3))) {
+    assert.ok(x.typical_price_inr >= 200 && x.typical_price_inr <= 500, `typical ${x.typical_price_inr}`)
+    assert.ok(x.category_spend_inr_per_month >= 1000 && x.category_spend_inr_per_month <= 5000, `spend ${x.category_spend_inr_per_month}`)
+    assert.ok(x.purchases_per_month >= 5 && x.purchases_per_month <= 10, `freq ${x.purchases_per_month}`)
+    assert.ok(Math.abs(x.typical_price_inr * x.purchases_per_month - x.category_spend_inr_per_month) <= x.typical_price_inr * 0.06 + 1, JSON.stringify(x))
+  }
+})
+test('an interview whose model call fails is retried once, so one timeout does not cost a seat', async () => {
+  clearPanelCache()
+  const seen = new Map()
+  const flaky = async (opts) => {
+    const key = opts.messages[0].content // the first call for each buyer fails once
+    const n = (seen.get(key) ?? 0) + 1
+    seen.set(key, n)
+    if (n === 1) throw new Error('This operation was aborted')
+    return panelFake()(opts)
+  }
+  const r = await runPanel(ctx(), 100, { template: 'kitchen', library: LIB, complete: flaky })
+  assert.equal(r.status, 'ok')
+  assert.equal(r.valid, 20)
+})
+test('a skipped panel names the chosen profiles that are unknown or unsourced', async () => {
+  const lib = [sourced('a'), { id: 'gym', name: 'Gym-goer' }]
+  const r = await runPanel(ctx(), 100, { template: 'd2c', library: lib, profiles: [{ id: 'gym', weight: 1 }, { id: 'astronaut', weight: 1 }], complete: panelFake() })
+  assert.equal(r.status, 'skipped')
+  assert.match(r.note, /not in the d2c library: astronaut/)
+  assert.match(r.note, /no sourced values yet: Gym-goer/)
 })
 test('Van Westendorp gives an ordered price range and a demand curve that falls as price rises', () => {
   const answers = Array.from({ length: 20 }, (_, i) => person({ tooCheap: 40 + i, cheap: 70 + i, expensive: 110 + i * 2, tooExpensive: 150 + i * 3 }))
@@ -359,7 +403,8 @@ test('Van Westendorp gives an ordered price range and a demand curve that falls 
   for (let i = 1; i < dm.length; i++) assert.ok(dm[i].multiplier <= dm[i - 1].multiplier)
 })
 test('the panel is skipped, with a reason, when the audience profiles have no sourced values', async () => {
-  const r = await runPanel(ctx(), 229, { template: 'kitchen', complete: panelFake() })
+  const names = audienceLibrary('kitchen').map(({ id, name }) => ({ id, name }))
+  const r = await runPanel(ctx(), 229, { template: 'kitchen', library: names, complete: panelFake() })
   assert.equal(r.status, 'skipped')
   assert.match(r.note, /sourced/)
   assert.match(r.label, /Synthetic panel/)
@@ -647,7 +692,7 @@ test('contract: all five routes answer 200 in AI mode on the Chennai fixture, an
 
   const panel = await post('/panel', FIXTURE)
   assert.equal(panel.code, 200)
-  assert.equal(panel.json.data.status, 'skipped') // the audience library has no sourced values yet
+  assert.equal(panel.json.data.status, 'skipped') // the fake model gives no panel answers, so too few interviews pass
   assert.equal(panel.json.data.mode, 'fallback')
 
   const exps = await post('/experiments', { ...FIXTURE, targets: ['cac'] })

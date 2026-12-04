@@ -14,8 +14,9 @@
  *
  * `context` is the client's aiContext(venture, results) plus engine_verdict or outcome_class (`input` is accepted too).
  * Every AI route works without a key: on a missing or unusable AI it answers 200, same shape, mode "fallback", with a note.
- * Council, panel and committee (and /predict) first try the saved demo answer when the request is the Chennai cloud kitchen
- * demo (demo-cache.js); otherwise the rule-based fallback. `provenance.source` says which: live_ai | demo_cache | rule_based_fallback.
+ * When the AI fails, council and committee (and /predict) use the saved demo answer if the request is the Chennai cloud
+ * kitchen demo (demo-cache.js); otherwise the rule-based fallback. The panel serves the saved demo answer first, before
+ * any live call, because a live panel takes minutes. `provenance.source` says which: live_ai | demo_cache | rule_based_fallback.
  * Auth: requireAuth (in demo mode, with no Supabase env, it lets requests through as the demo user).
  * Rate: core's /api/ai limiter does not cover /api/model, so this router has its own (30 a minute per client).
  */
@@ -116,13 +117,14 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
     }
   }))
 
-  // F8 · customer panel (falls back to "skipped" with a reason; it never throws for an AI failure). A skipped panel
-  // is replaced by the saved demo panel when the request is the demo; otherwise the skip and its reason stand.
+  // F8 · customer panel (falls back to "skipped" with a reason; it never throws for an AI failure). The demo request gets
+  // the saved demo panel at once: a live panel is ~40 model calls and minutes of waiting, too slow for a demo click.
+  // Any other request runs live; a skip and its reason stand.
   router.post('/panel', requireAuth, validated({ input: PanelIn, output: PanelOut }, async ({ ctx, template, profiles }) => {
+    const demo = demoCache.lookup('panel', ctx, template, { first: true })
+    if (demo) return { data: demo.data }
     const out = await runPanel(ctx, founderPrice(ctx), { template, complete, profiles })
     if (out.status === 'ok') return { data: { ...out, mode: 'ai', provenance: live() } }
-    const saved = demoCache.lookup('panel', ctx, template)
-    if (saved) return { data: saved.data }
     return { data: { ...out, mode: 'fallback', provenance: ruleBased() } }
   }))
 
@@ -184,8 +186,8 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
       const notes = []
       const provenance = { council: null, panel: null, committee: null }
       // a saved demo answer stands in for an agent the live AI could not run (only for the demo request); its note says so
-      const useSaved = (agent) => {
-        const saved = demoCache.lookup(agent, ctx, template)
+      const useSaved = (agent, first = false) => {
+        const saved = demoCache.lookup(agent, ctx, template, { first })
         if (!saved) return null
         provenance[agent] = saved.provenance
         notes.push(`${agent[0].toUpperCase()}${agent.slice(1)}: ${saved.data.note ?? saved.data.label}`)
@@ -198,9 +200,12 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
         const saved = useSaved('council')
         if (saved) { councilRun = saved; council = saved.council } else notes.push(`Council unavailable: ${publicError(e)}`)
       }
-      try { panel = await runPanel(ctx, founderPrice(ctx), { template, complete }) } catch (e) { notes.push(`Panel unavailable: ${publicError(e)}`) }
-      if (panel?.status === 'ok') provenance.panel = live()
-      else panel = useSaved('panel') ?? panel
+      // the demo's panel is served saved at once (a live panel is minutes of model calls); any other request runs live
+      panel = useSaved('panel', true)
+      if (!panel) {
+        try { panel = await runPanel(ctx, founderPrice(ctx), { template, complete }) } catch (e) { notes.push(`Panel unavailable: ${publicError(e)}`) }
+        if (panel?.status === 'ok') provenance.panel = live()
+      }
       try {
         const r = await callAgent(committee, { ...ctx, council, panel }, { complete })
         audit(req)(r.meta)

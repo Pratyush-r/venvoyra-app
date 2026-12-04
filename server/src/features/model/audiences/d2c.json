@@ -1,10 +1,147 @@
 {
   "template": "d2c",
   "name": "D2C product: millet snacks, skincare",
-  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Every numeric field is null on purpose: Person 4 must fill each one from a source (with a link) before the customer panel can run. Never fill them from memory.",
+  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Ranges are filled from the sources listed per profile (filled 2026-12-05); 'derivation' says how each range was worked out and 'confidence' how strong the evidence is. income = rupees per month; monthly_spend = rupees per month on healthy packaged snacks; purchase_frequency = packs bought per month; order_value = rupees per pack (spend is packs x pack price, kept inside monthly_spend). No source was found for how often people buy healthy snacks, so frequency is spend divided by listed pack prices. gym_goer has no frequency source and stays unsourced (the panel skips it). Skincare has no profile data yet.",
   "profiles": [
-    { "id": "health_professional_t1", "name": "Health-conscious professional (Tier 1)" },
-    { "id": "gym_goer", "name": "Gym-goer" },
-    { "id": "parent_tier2", "name": "Parent in a Tier-2 city" }
+    {
+      "id": "health_professional_t1",
+      "name": "Health-conscious professional (Tier 1)",
+      "income": [
+        38300,
+        152400
+      ],
+      "monthly_spend": [
+        390,
+        930
+      ],
+      "order_value": [
+        75,
+        141
+      ],
+      "purchase_frequency": [
+        3,
+        12
+      ],
+      "current_alternative": "Makhana and dry fruits (top healthy snack picks)",
+      "pays_today": 95,
+      "price_sensitivity": null,
+      "confidence": "weak",
+      "derivation": "Income: Chennai software engineer pay, AmbitionBox Rs 38,300/month to Levels.fyi Rs 1,52,400/month. Spend: HCES 2023-24 urban food spend Rs 2,776 = 39.7% of MPCE, so MPCE is about Rs 6,990; beverages, refreshments and processed food are 11.09% of it, about Rs 775 per person a month. Range: half of that (healthy snacks are one part of the category) to 1.2x (Farmley: 2 in 5 would pay a 20% premium). Frequency: spend / pack price, Rs 930 / Rs 75 to Rs 390 / Rs 141, rounded. pays_today: Trumillet Kodbale MRP Rs 95 for 125 g. Alternative: Farmley, makhana the top healthy snack for ~65%.",
+      "source": "MoSPI HCES 2023-24 fact sheet; Farmley healthy snacking reports; listed millet snack prices (1mg, BigBasket); AmbitionBox; Levels.fyi",
+      "url": "https://mospi.gov.in/sites/default/files/publication_reports/HCES%20FactSheet%202023-24.pdf",
+      "sources": [
+        {
+          "what": "Urban food MPCE Rs 2,776 = 39.7%; processed food and beverages 11.09% of urban MPCE",
+          "url": "https://mospi.gov.in/sites/default/files/publication_reports/HCES%20FactSheet%202023-24.pdf"
+        },
+        {
+          "what": "2 in 5 willing to pay a 20% premium for healthier snacks",
+          "url": "https://www.business-standard.com/industry/news/health-driving-snacking-choices-for-72-indians-report-125071801186_1.html"
+        },
+        {
+          "what": "Makhana top healthy snack choice (~65%)",
+          "url": "https://india.entrepreneur.com/?p=83697"
+        },
+        {
+          "what": "Trumillet Millet Kodbale MRP Rs 95 / 125 g",
+          "url": "https://www.1mg.com/otc/trumillet-millet-kodbale-otc1095064"
+        },
+        {
+          "what": "Millets & More Rs 75 / 150 g; Grama Foods Rs 141 / 90 g",
+          "url": "https://www.bigbasket.com/pb/millets-more/"
+        },
+        {
+          "what": "Chennai software engineer average Rs 4.6 lakh/yr (AmbitionBox)",
+          "url": "https://www.upgrad.com/blog/average-it-engineer-salary-in-india-2023-from-beginners-to-experienced"
+        },
+        {
+          "what": "Chennai average total compensation Rs 18.29 lakh/yr (Levels.fyi)",
+          "url": "https://www.storyboard18.com/amp/how-it-works/bengaluru-software-engineers-earn-nearly-4x-more-than-those-in-ahmedabad-report-83862.htm"
+        }
+      ]
+    },
+    {
+      "id": "gym_goer",
+      "name": "Gym-goer",
+      "income": [
+        21285,
+        88000
+      ],
+      "monthly_spend": [
+        2000,
+        4000
+      ],
+      "purchase_frequency": null,
+      "current_alternative": "Protein powder and other supplements",
+      "pays_today": null,
+      "price_sensitivity": null,
+      "confidence": "unsourced",
+      "derivation": "Income: PLFS 2025 regular salaried average Rs 21,285/month to Indeed software engineer average Rs 88,000/month (no gym-goer income source found). Spend: supplement spend Rs 2,000-4,000/month (2012 urban survey), consistent with ~Rs 3,000/month (The Tab, 2026). Frequency: NO SOURCE FOUND, left null, so this profile is not used by the panel until someone sources it.",
+      "source": "NutraIngredients-Asia (2012 survey); The Tab 2026; PLFS 2025; Indeed",
+      "url": "https://nutraingredients-asia.com/Article/2012/01/30/Young-urban-Indians-go-wild-for-supplements",
+      "sources": [
+        {
+          "what": "Rs 2,000-4,000 a month on dietary supplements",
+          "url": "https://nutraingredients-asia.com/Article/2012/01/30/Young-urban-Indians-go-wild-for-supplements"
+        },
+        {
+          "what": "Supplements around Rs 3,000 a month",
+          "url": "https://thenodmag.com/content/fitness-workout-expenses-pilates-personal-trainers-supplements"
+        },
+        {
+          "what": "Software engineer average Rs 10,51,509/yr",
+          "url": "https://in.indeed.com/career/software-engineer/salaries"
+        }
+      ]
+    },
+    {
+      "id": "parent_tier2",
+      "name": "Parent in a Tier-2 city",
+      "income": [
+        30000,
+        99200
+      ],
+      "monthly_spend": [
+        390,
+        930
+      ],
+      "order_value": [
+        75,
+        141
+      ],
+      "purchase_frequency": [
+        3,
+        12
+      ],
+      "current_alternative": "Regular packaged snacks for children",
+      "pays_today": 75,
+      "price_sensitivity": null,
+      "confidence": "weak",
+      "derivation": "Income (household): Home Credit Great Indian Wallet 2025, Tier-2 average Rs 30,000/month, to PRICE/Tata ICE 360 'Frontier' tier, Rs 11.9 lakh/yr = Rs 99,200/month. Spend: the same HCES-based Rs 390-930 range as the professional (about Rs 775 per person on processed food and beverages, 0.5x to 1.2x); Farmley 2026: ~60% of parents would spend more on healthier snacks for children. Frequency: spend / pack price Rs 75-141. pays_today: Millets & More Rs 75 / 150 g.",
+      "source": "Home Credit Great Indian Wallet 2025; PRICE/Tata ICE 360 via ThePrint; MoSPI HCES 2023-24; Farmley 2026 via Business Today; BigBasket listings",
+      "url": "https://www.businesstoday.in/industry/pharma/story/kids-nutrition-is-becoming-a-premium-category-as-6-in-10-parents-agree-to-pay-extra-541005-2026-07-05",
+      "sources": [
+        {
+          "what": "Tier-2 average monthly income Rs 30,000",
+          "url": "https://www.business-standard.com/india-news/financial-goals-india-lower-middle-class-wallet-earnings-125061700800_1.html"
+        },
+        {
+          "what": "Frontier tier average household income Rs 11.9 lakh/yr",
+          "url": "https://theprint.in/economy/a-new-price-tata-report-proves-indias-big-6-cities-arent-where-the-real-money-is/3038982/"
+        },
+        {
+          "what": "Processed food and beverages 11.09% of urban MPCE",
+          "url": "https://mospi.gov.in/sites/default/files/publication_reports/HCES%20FactSheet%202023-24.pdf"
+        },
+        {
+          "what": "6 in 10 parents would pay extra for healthier kids' snacks",
+          "url": "https://www.businesstoday.in/industry/pharma/story/kids-nutrition-is-becoming-a-premium-category-as-6-in-10-parents-agree-to-pay-extra-541005-2026-07-05"
+        },
+        {
+          "what": "Millets & More Rs 75 / 150 g",
+          "url": "https://www.bigbasket.com/pb/millets-more/"
+        }
+      ]
+    }
   ]
 }

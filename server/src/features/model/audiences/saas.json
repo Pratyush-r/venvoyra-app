@@ -1,10 +1,66 @@
 {
   "template": "saas",
   "name": "B2B SaaS: clinic booking software",
-  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Every numeric field is null on purpose: Person 4 must fill each one from a source (with a link) before the customer panel can run. Never fill them from memory.",
+  "note": "Profile NAMES come from docs/Venvyora_PS3_Product_and_Build_Plan_v2.pdf (Preset audience library). Ranges are filled from the sources listed per profile (filled 2026-12-05); 'derivation' says how each range was worked out and 'confidence' how strong the evidence is. For a business buyer: income = the practice's revenue in rupees per month; monthly_spend = rupees per month on practice or lab software; purchase_frequency = 1 (software is billed monthly). Prices come from vendor listings on aggregator sites and may be out of date. solo_gp_clinic has no revenue source and stays unsourced (the panel skips it).",
   "profiles": [
-    { "id": "solo_gp_clinic", "name": "Solo GP clinic" },
-    { "id": "dental_clinic_2_3_chairs", "name": "Dental clinic with 2 to 3 chairs" },
-    { "id": "diagnostic_lab", "name": "Diagnostic lab" }
+    {
+      "id": "solo_gp_clinic",
+      "name": "Solo GP clinic",
+      "income": null,
+      "monthly_spend": [999, 1999],
+      "purchase_frequency": [1, 1],
+      "current_alternative": "Practo Ray, paper registers",
+      "pays_today": 999,
+      "price_sensitivity": null,
+      "confidence": "unsourced",
+      "derivation": "Spend: Practo Ray listed at Rs 999/month (base, yearly plan) to Rs 1,999/month (clinic management tier). Revenue: NO SOURCE FOUND. Listed GP fees start around Rs 400-500, but no source gives patients per day for an urban private GP (the only figure found, 19/day, is for rural Haryana providers), so income is left null and this profile is not used by the panel.",
+      "source": "Practo Ray pricing on aggregator listings (SpotSaaS, Techjockey)",
+      "url": "https://www.spotsaas.com/product/ray-by-practo/pricing",
+      "sources": [
+        { "what": "Practo Ray Rs 999 and Rs 1,999 per month", "url": "https://www.spotsaas.com/product/ray-by-practo/pricing" },
+        { "what": "Practo Ray from Rs 1,499", "url": "https://www.techjockey.com/detail/practo-ray" }
+      ]
+    },
+    {
+      "id": "dental_clinic_2_3_chairs",
+      "name": "Dental clinic with 2 to 3 chairs",
+      "income": [200000, 350000],
+      "monthly_spend": [999, 5499],
+      "purchase_frequency": [1, 1],
+      "current_alternative": "Indian dental practice software (DentalPro, Dantara, DentsKart)",
+      "pays_today": 1999,
+      "price_sensitivity": null,
+      "confidence": "fair",
+      "derivation": "Revenue: a 2-chair Bangalore clinic listed for sale reports Rs 2-3.5 lakh/month; a chain's break-even is about Rs 3.5 lakh per clinic per month. Spend: Dantara from Rs 999/month to DentalPro.cloud Pro at Rs 5,499/month (Starter Rs 1,499, Growth Rs 2,999). pays_today: DentsKart Pro Rs 1,999/month.",
+      "source": "SMERGERS clinic listing; DentalPro.cloud, Dantara and DentsKart pricing on Capterra / Software Advice / TechImply",
+      "url": "https://www.smergers.com/business/dentist-clinic-for-sale-in-bangalore-india/typ1t/",
+      "sources": [
+        { "what": "2-chair clinic, revenue Rs 2-3.5 lakh/month", "url": "https://www.smergers.com/business/dentist-clinic-for-sale-in-bangalore-india/typ1t/" },
+        { "what": "DentalPro.cloud Rs 1,499 / 2,999 / 5,499 / 9,999 per month", "url": "https://www.softwareadvice.com.au/software/733757/DentalPro-cloud" },
+        { "what": "Dantara from Rs 999", "url": "https://www.capterra.in/software/1113663/Dantara-Dental-Clinic-Management-Software" },
+        { "what": "DentsKart Pro Rs 1,999/month", "url": "https://www.techimply.com/profile/dentskart" }
+      ]
+    },
+    {
+      "id": "diagnostic_lab",
+      "name": "Diagnostic lab",
+      "income": [50000, 200000],
+      "monthly_spend": [750, 5000],
+      "purchase_frequency": [1, 1],
+      "current_alternative": "Low-cost Indian LIMS (PathoGold, Labscion, CrelioHealth)",
+      "pays_today": 999,
+      "price_sensitivity": null,
+      "confidence": "weak",
+      "derivation": "Revenue: Drlogy puts a typical Indian pathology lab at Rs 50,000-2,00,000 a month (a vendor guide); BioSpectrum gives about $25,000 a year (~Rs 1.75 lakh/month) for standalone labs, inside that range. Spend: Birlamedisoft PathoGold cloud Rs 750-5,000/month; CrelioHealth Starter Rs 4,999. pays_today: Labscion from Rs 999.",
+      "source": "Drlogy; BioSpectrum India; PathoGold, Labscion and CrelioHealth pricing",
+      "url": "https://drlogy.com/blog/business-growth-opportunity-to-start-a-pathology-lab-in-india",
+      "sources": [
+        { "what": "Lab revenue Rs 50,000-2,00,000 a month", "url": "https://drlogy.com/blog/business-growth-opportunity-to-start-a-pathology-lab-in-india" },
+        { "what": "Standalone labs ~$25,000 revenue per lab per year", "url": "https://www.biospectrumindia.com/public/article/pdf/24953" },
+        { "what": "PathoGold cloud Rs 750 to Rs 5,000 per month", "url": "https://www.techjockey.com/detail/birlamedisoft-pathogold" },
+        { "what": "Labscion from Rs 999", "url": "https://www.techjockey.com/detail/labscion" },
+        { "what": "CrelioHealth Starter Rs 4,999/month", "url": "https://creliohealth.com/in/lab-software/lims-pricing/" }
+      ]
+    }
   ]
 }

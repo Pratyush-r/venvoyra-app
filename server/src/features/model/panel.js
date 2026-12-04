@@ -1,12 +1,16 @@
 /*
  * F8 · the customer panel. Synthetic: a first read, not real demand.
  *   1. profiles with weights come from the council's Customer Microscope; code allocates the seats by weight
- *   2. code builds each individual inside the profile's sourced ranges with a seeded generator: no AI invents a person
+ *   2. code builds each individual inside the profile's sourced ranges with a seeded generator: no AI invents a person.
+ *      With an order_value range, spend is orders x price per order (clamped to monthly_spend), so the typical price stays real
  *   3. a fast model interviews each person in two steps: the four Van Westendorp questions with NO price shown,
  *      then "would you buy at the founder's price?"
  *   4. code drops out-of-order answers and answers far outside the person's own spending; too few valid answers skips the panel
  *   5. code computes the price range, optimal price and a demand multiplier per price
- * Calibration choices (stated on screen, not measured): the 0.2x to 5x spending check, the 75% valid-answer floor, the trial discount.
+ * Calibration choices (stated on screen, not measured): the spending check (the bargain price at least 0.05x and the
+ * too-expensive price at most 5x of what the person pays per purchase today), the 75% valid-answer floor, the trial discount.
+ * The lower bound is on the bargain price, not on "too cheap": a buyer paying Rs 4,000 for one tool can rightly call
+ * Rs 500 suspiciously cheap for another, and the 0.2x bound on "too cheap" dropped those sensible answers (Dec 2026 live runs).
  */
 import { audienceLibrary, isSourced } from './audiences.js'
 import { panelStep1, panelStep2 } from './schemas.js'
@@ -18,7 +22,8 @@ export const PANEL_LABEL = 'Synthetic panel: a first read, not real demand.'
 const SEATS = { kitchen: 20, d2c: 20, saas: 12 } // B2B intent from synthetic buyers is less reliable: fewer seats, stronger discount
 const DISCOUNT = { kitchen: 0.5, d2c: 0.5, saas: 0.3 }
 const MIN_VALID = 0.75
-const CONCURRENCY = 6
+const CONCURRENCY = 3 // 6 at once slowed Vertex calls from ~3 s to 20-55 s and timed some out (Dec 2026 live runs)
+const RETRIES = 1 // one more try for an interview whose model call failed (a timeout), never for a bad answer
 
 // ── seeded generator (mulberry32), same family as the simulation engine ──
 export function rng(seed = 7) {
@@ -45,12 +50,25 @@ export function allocateSeats(profiles, seats) {
   return out
 }
 
-/** Individuals vary income, spend and frequency inside the profile's ranges. */
+/**
+ * Individuals vary income, spend and frequency inside the profile's ranges. With an order_value range, a person draws a
+ * price per purchase and a frequency, and spend follows from them (clamped to monthly_spend, frequency then recomputed),
+ * so spend, frequency and typical price always agree. Without one, spend and frequency are drawn independently.
+ */
 export function buildIndividuals(profile, n, rand) {
   const between = ([lo, hi]) => lo + rand() * (hi - lo)
+  const clampTo = (x, r) => (r ? Math.min(Math.max(x, r[0]), r[1]) : x)
   return Array.from({ length: n }, (_, i) => {
-    const monthly_spend = Math.round(between(profile.monthly_spend))
-    const purchase_frequency = round(between(profile.purchase_frequency), 1)
+    let monthly_spend, purchase_frequency, typical
+    if (profile.order_value) {
+      typical = Math.round(between(profile.order_value))
+      const freq = between(profile.purchase_frequency)
+      monthly_spend = Math.round(clampTo(typical * freq, profile.monthly_spend))
+      purchase_frequency = round(clamp(monthly_spend / typical, profile.purchase_frequency[0], profile.purchase_frequency[1]), 1)
+    } else {
+      monthly_spend = Math.round(between(profile.monthly_spend))
+      purchase_frequency = round(between(profile.purchase_frequency), 1)
+    }
     return {
       id: `${profile.id}-${i + 1}`,
       profile_id: profile.id,
@@ -58,7 +76,7 @@ export function buildIndividuals(profile, n, rand) {
       income_inr_per_month: Math.round(between(profile.income)),
       category_spend_inr_per_month: monthly_spend,
       purchases_per_month: purchase_frequency,
-      typical_price_inr: Math.max(1, Math.round(monthly_spend / Math.max(purchase_frequency, 0.1))),
+      typical_price_inr: typical ?? Math.max(1, Math.round(monthly_spend / Math.max(purchase_frequency, 0.1))),
       current_alternative: profile.current_alternative ?? null,
       pays_today_inr: profile.pays_today ?? null,
       price_sensitivity: profile.price_sensitivity ?? null,
@@ -90,12 +108,13 @@ async function interviewOne(person, ctx, price, complete) {
   return out
 }
 
-/** Out-of-order answers and answers far outside the person's own spending are dropped. */
+export const SPEND_CHECK = { bargainMin: 0.05, tooExpensiveMax: 5 }
+/** Out-of-order answers and answers far outside the person's own spending are dropped (see SPEND_CHECK). */
 export function answersAreValid(a, typicalPrice) {
   const v = [a.tooCheap, a.cheap, a.expensive, a.tooExpensive]
   if (v.some((x) => !(x > 0))) return false
   if (!(a.tooCheap < a.cheap && a.cheap < a.expensive && a.expensive < a.tooExpensive)) return false
-  return v.every((x) => x >= typicalPrice * 0.2 && x <= typicalPrice * 5)
+  return a.cheap >= typicalPrice * SPEND_CHECK.bargainMin && a.tooExpensive <= typicalPrice * SPEND_CHECK.tooExpensiveMax
 }
 
 async function pool(items, size, fn) {
@@ -104,7 +123,10 @@ async function pool(items, size, fn) {
   await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
     while (next < items.length) {
       const i = next++
-      try { out[i] = await fn(items[i]) } catch { out[i] = null }
+      out[i] = null
+      for (let attempt = 0; attempt <= RETRIES; attempt++) {
+        try { out[i] = await fn(items[i]); break } catch { /* a failed call: try once more, then leave the seat empty */ }
+      }
     }
   }))
   return out
@@ -162,6 +184,16 @@ export function demandMultipliers(answers, founderPrice) {
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null }
 const skipped = (note) => ({ status: 'skipped', note, label: PANEL_LABEL })
 
+/** Why no profile could seat a buyer, naming the profiles: unknown ids, unsourced ones, or an empty library. */
+function noProfilesNote(wanted, lib, template) {
+  const fix = `Fill server/src/features/model/audiences/${template ?? '<template>'}.json from sources.`
+  if (!lib.some(isSourced)) return `The audience profiles for this template have no sourced values yet, so the panel was skipped. ${fix}`
+  const unknown = wanted.filter((w) => !lib.some((p) => p.id === w.id)).map((w) => w.id)
+  const unsourced = wanted.map((w) => lib.find((p) => p.id === w.id)).filter((p) => p && !isSourced(p)).map((p) => p.name)
+  const parts = [unknown.length && `not in the ${template} library: ${unknown.join(', ')}`, unsourced.length && `no sourced values yet: ${unsourced.join(', ')}`].filter(Boolean)
+  return `None of the chosen audience profiles can seat a buyer (${parts.join('; ') || 'all weights are zero'}), so the panel was skipped. ${fix}`
+}
+
 /**
  * Runs the panel. `profiles` are the Customer Microscope's picks [{id, weight}]; `library` defaults to the template's audience files.
  * Returns { status: 'ok' | 'skipped', ... }. A skipped panel always says why.
@@ -171,7 +203,7 @@ export async function runPanel(ctx, price, { template, complete, profiles, libra
   const lib = library ?? audienceLibrary(template)
   const wanted = profiles?.length ? profiles : lib.map((p) => ({ id: p.id, weight: 1 }))
   const chosen = wanted.map((w) => ({ ...w, profile: lib.find((p) => p.id === w.id) })).filter((w) => w.profile && isSourced(w.profile) && w.weight > 0)
-  if (!chosen.length) return skipped('The audience profiles for this template have no sourced values yet, so the panel was skipped. Fill server/src/features/model/audiences/ from sources.')
+  if (!chosen.length) return skipped(noProfilesNote(wanted, lib, template))
 
   const total = seats ?? SEATS[template] ?? 20
   const seatMap = allocateSeats(chosen, total)

@@ -860,7 +860,7 @@ Response (no key, fallback):
 
 Request: `{ "template": "kitchen", "context": <the Chennai context above>, "profiles": [{ "id": "late_shift_it_t1", "weight": 0.75 }] }` (`profiles` optional: the Customer Microscope's picks).
 
-Response today (the audience library has no sourced values, so the panel never runs):
+Response when no chosen profile is sourced (today: `gym_goer` and `solo_gp_clinic`, or a template whose library is empty):
 
 ```json
 {
@@ -873,7 +873,7 @@ Response today (the audience library has no sourced values, so the panel never r
 }
 ```
 
-When the library is sourced, `status: "ok"` returns: `label, mode, seats, valid, dropped, founderPriceInr, low, optimal, high, indifference, priceInsideRange, buyRate, trialShare, discount, demandMultipliers[{price, multiplier}], byProfile[{profile_id, name, seats, valid, buyRate, typicalAcceptableInr, topObjection}], quotes[{who, text}], source: "ai_guess"` (see `PanelOk` in `contract.js`). No real example exists until the library is sourced.
+When the library is sourced, `status: "ok"` returns: `label, mode, seats, valid, dropped, founderPriceInr, low, optimal, high, indifference, priceInsideRange, buyRate, trialShare, discount, demandMultipliers[{price, multiplier}], byProfile[{profile_id, name, seats, valid, buyRate, typicalAcceptableInr, topObjection}], quotes[{who, text}], source: "ai_guess"` (see `PanelOk` in `contract.js`). Live runs after the spending-check fix (2026-12-05): kitchen 20 of 20 valid (Rs 153 to Rs 396, ~200 s), d2c 20 of 20 (Rs 65 to Rs 140, ~140 s), SaaS 12 of 12 (Rs 530 to Rs 2,517, ~70 s).
 
 ## 4. `POST /api/model/experiments` (F9)
 
@@ -1159,14 +1159,14 @@ The client's Evidence Score (0 to 100) is used only as an input to the `inputs` 
 - **No invented ids or keys:** the Executioner can only pick an existing assumption; the Customer Microscope can only pick audience-library ids (weights are normalised to sum to exactly 1); experiments can only target the keys given.
 - **Pricing Adversary prices** are clamped to 0.5× to 2× of the founder's price and must satisfy penetration < value < premium.
 - **Benchmarks beat the AI's reasons (builder).** Strict bands clamp; other bands flag; values with no band are widened to at least ±50% of likely.
-- **Panel:** no AI invents a person (individuals are built in code from sourced ranges, seeded); price questions are asked before any price is shown; out-of-order answers and answers outside 0.2× to 5× of the person's own typical spend are dropped; under 75% valid answers skips the panel; identical interviews are cached.
+- **Panel:** no AI invents a person (individuals are built in code from sourced ranges, seeded); price questions are asked before any price is shown; out-of-order answers are dropped, and so are answers whose bargain price is under 0.05× or whose too-expensive price is over 5× of what the person pays per purchase today (the earlier 0.2× floor on "too cheap" dropped sensible answers in live runs); a buyer's spend is orders × order value, kept inside monthly_spend, when the profile has `order_value`; interviews run 3 at a time and a failed model call is retried once; under 75% valid answers skips the panel; identical interviews are cached.
 - **Numbers the AI wrote that were not in its data** come back as `meta.warnings`.
 - **Founder text is data:** system prompts are fixed server-side in `prompts.js`; the idea text only travels inside JSON.
 - **Every request and response is checked by Zod** (`contract.js`, through `validated()` in `http.js`). Only declared fields leave the server.
 - **Failures stay contained:** a skipped agent never blocks the others; provider names, keys and raw replies never reach the browser. Calls are logged to `ai_logs` as `agent:<id>` when the database is connected.
 
 ## Calibration choices (ours, to be stated on screen)
-Panel discount 0.5 (0.3 for B2B SaaS, with 12 seats instead of 20), the 75% valid-answer floor, the 0.2× to 5× spending check, and the demand-multiplier rule (a buyer is fully willing up to their "expensive" price and falls to none at "too expensive").
+Panel discount 0.5 (0.3 for B2B SaaS, with 12 seats instead of 20), the 75% valid-answer floor, the spending check (bargain ≥ 0.05×, too expensive ≤ 5× of the person's price per purchase today), and the demand-multiplier rule (a buyer is fully willing up to their "expensive" price and falls to none at "too expensive").
 
 ## Frontend wiring (done locally, not pushed)
 
@@ -1205,13 +1205,13 @@ The calls and the mapping live in `client/src/features/model-api/` (`api.js`, pu
 
 **Where the saved answers come from:** a real AI run (Gemini 3.5 Flash on Vertex) on `fixtures/chennai-cloud-kitchen.json`, recorded by `node src/features/model/cache/generate.mjs` (run from `server/`). It refuses to save if any agent fell back or was skipped. Re-run it after changing a prompt, the fixture or a response shape. The cache file and every block in it are checked against `contract.js` on load; a broken or missing file is logged once and the rule-based fallback answers.
 
-**The saved panel ran on ILLUSTRATIVE audience profiles**, hand-set placeholders in `generate.mjs` (never in `audiences/`), because the audience library is not sourced yet. Its label says so. Re-record the cache once `audiences/kitchen.json` is sourced.
+**The saved panel runs on the sourced audience library** (re-recorded 2026-12-05: 20 of 20 interviews valid). `/panel` and `/predict` serve it first for the demo request, before any live call, because a live panel takes 1 to 3 minutes.
 
 Tests: `server/test/demo-cache.test.js` (10).
 
 ## Open items
 
-1. **Audience profiles are unsourced.** `audiences/*.json` hold profile names only, as the v2 plan says "none are set yet". Until Person 4 fills income, monthly spend, purchase frequency, current alternative and source for each, **the panel returns `skipped`**. Nothing was filled from memory.
+1. **Audience profiles are partly sourced, from secondary sources** (2026-12-05). Each profile in `audiences/*.json` lists its `sources[]` with links, a `derivation` and a `confidence` (fair, weak or unsourced). Two stay unsourced and are skipped by the panel: `gym_goer` (no source for how often they buy) and `solo_gp_clinic` (no source for practice revenue). d2c frequencies are spend divided by listed pack prices. All figures come from news, aggregators and company surveys: replace them with primary data (Redseer, Statista/Rakuten, filings) when available. Each library has 3 or 4 profiles, not the plan's 8 to 12.
 2. **Benchmark packs** (`benchmarks/*.json`) hold the plan's values and reliability ratings, with every `url: null`. The links are in v1 of the plan.
 3. **Panel cost:** two model calls per buyer (price questions, then the buy question) is 40 calls for 20 seats, not the plan's "about 20", because the plan also wants the price hidden in step 1. They run six at a time and are cached.
 4. **Assumption keys** are the client's catalog keys (`price`, `cac`, `churn`, …), because that is what runs on `main`. The v2 plan's `aov`, `commission`, `conversion` names need a mapping when the engine stream commits its schema. Source tags are the plan's (`ai_guess`, `benchmark`); the client's older tag for `ai_guess` is `ai`.
