@@ -14,7 +14,8 @@
   directory = "server/functions"
   # nft keeps server/src's folder layout, which the API needs: it finds features and JSON files on disk.
   node_bundler = "nft"
-  included_files = ["server/src/**", "server/node_modules/**"]
+  # Leave out the local entry point and the offline data generators (top-level await, never used by the function).
+  included_files = ["server/src/**", "server/node_modules/**", "!server/src/index.js", "!server/src/**/*.mjs"]
 
 # The API first, then the single-page app for everything else.
 [[redirects]]
