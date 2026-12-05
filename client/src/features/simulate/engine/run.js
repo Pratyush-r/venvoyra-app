@@ -19,6 +19,7 @@
 import { economics, valuesOf } from './economics.js'
 import { demandAt } from './vanwestendorp.js'
 import { firedShocks, fundingDelay, modifiersAt } from './shocks.js'
+import { ratio } from './places.js'
 
 export const DEFAULT_BASS = { p: 0.03, q: 0.38 }
 const DEFAULT_TRIAL_SHARE = 0.3 // our calibration choice when no buyer panel exists; the panel's trialShare replaces it
@@ -73,6 +74,14 @@ export function runOne(model, draws, ctx = {}) {
   const market = Math.max(0, v.reachableMarket ?? Infinity)
   let acquired = 0 // everyone ever won; without replenish nobody is won twice
   let active = 0, failedAt = null, negativeAt = null, breakEven = null, streak = 0, bottleneck = null
+  // expansion places (model.location, normalised by places.js): each has its own customers, market, adoption clock and costs
+  const loc = model.location
+  const exp = (loc?.expansions ?? []).map((p) => {
+    const r = (k) => ratio(loc.launch, p, k)
+    return { p, r: { price: r('price'), fixedCosts: r('fixedCosts'), unitCost: r('unitCost'), cac: r('cac'), referral: r('referral') },
+      market: p.market ?? market * r('marketSize'), active: 0, openedAt: null, revenue: new Float64Array(H) }
+  })
+  const launchRevenue = loc ? new Float64Array(H) : null
   let churnMax = v.churn, aovFactorMin = 1
 
   for (let t = 1; t <= H; t++) {
@@ -113,15 +122,49 @@ export function runOne(model, draws, ctx = {}) {
     const revenue = units * price * (1 - clamp(eco.commission + mods.commissionAdd, 0, 1)) * eco.keep
     // goods and shipping cost the same whatever the price; payment fees follow the price actually charged
     const variable = units * eco.variable * mods.varMult + units * price * eco.feePct
-    const costs = variable + eco.fixed + marketing
+    const fixed = eco.fixed * (mods.fixedMult ?? 1) + (mods.oneOffCost ?? 0) // a custom shock can raise fixed costs or add a one-off bill
+    let costs = variable + fixed + marketing
+    let revenueAll = revenue, variableAll = variable, fixedAll = fixed, marketingAll = marketing, activeAll = active, unitsAll = units, demandAll = demand
+    if (launchRevenue) launchRevenue[i] = revenue
+    for (const e of exp) {
+      if (e.openedAt === null) {
+        const s = e.p.start
+        // after profit: N profitable months in a row (as of last month) AND cash for the setup plus BRIDGE_MONTHS of the new
+        // place's running costs; paying the setup with the last rupee killed the company the month the place opened
+        const cushion = e.p.setupCost + BRIDGE_MONTHS * (eco.fixed * e.r.fixedCosts + e.p.marketing)
+        const due = s.kind === 'month' ? t === s.month : streak >= s.months && cash >= cushion
+        if (!due) continue
+        e.openedAt = t
+        fixedAll += e.p.setupCost
+      }
+      const tsP = t - e.openedAt + 1
+      const dFP = bassF(tsP, p, q) - bassF(tsP - 1, p, q)
+      const churnP = clamp(v.churn + mods.churnAdd, 0, 1)
+      const retainedP = e.active * (1 - churnP)
+      const adoptersP = Math.max(0, e.market * trial - retainedP) * (dFP / Math.max(1 - bassF(tsP - 1, p, q), 1e-9))
+      const boughtP = e.p.marketing / (cac * e.r.cac) + (Number.isFinite(v.referral) ? v.referral * e.r.referral * e.active : 0)
+      const wantedP = Math.min(adoptersP, boughtP) * demandPrice * mods.demandMult
+      const addedP = Math.min(wantedP, Math.max(0, capCustomers - retainedP), Math.max(0, e.market - retainedP))
+      e.active = retainedP + addedP
+      const demandP = e.active * eco.orders * mods.unitsMult
+      const unitsP = Math.min(demandP, capMonthly) // each place is its own outlet with the launch place's capacity
+      const priceP = v.aov * mods.aovMult * priceMult * e.r.price
+      const revenueP = unitsP * priceP * (1 - clamp(eco.commission + mods.commissionAdd, 0, 1)) * eco.keep
+      const variableP = unitsP * eco.variable * e.r.unitCost * mods.varMult + unitsP * priceP * eco.feePct
+      const fixedP = eco.fixed * e.r.fixedCosts * (mods.fixedMult ?? 1)
+      e.revenue[i] = revenueP
+      revenueAll += revenueP; variableAll += variableP; fixedAll += fixedP; marketingAll += e.p.marketing
+      activeAll += e.active; unitsAll += unitsP; demandAll += demandP
+    }
+    if (exp.length) costs = variableAll + fixedAll + marketingAll
     const due = events.filter((e) => e.month === t).reduce((s, e) => s + e.amount, 0)
-    receivables.push(revenue)
+    receivables.push(revenueAll)
     cash += receivables.shift() - costs + due
     funded += due
     out.funded[i] = funded
 
-    out.cash[i] = cash; out.revenue[i] = revenue; out.costs[i] = costs; out.profit[i] = revenue - costs
-    out.active[i] = active; out.newCustomers[i] = added; out.variable[i] = variable; out.fixed[i] = eco.fixed; out.marketing[i] = marketing; out.units[i] = units; out.demand[i] = demand
+    out.cash[i] = cash; out.revenue[i] = revenueAll; out.costs[i] = costs; out.profit[i] = revenueAll - costs
+    out.active[i] = activeAll; out.newCustomers[i] = added; out.variable[i] = variableAll; out.fixed[i] = fixedAll; out.marketing[i] = marketingAll; out.units[i] = unitsAll; out.demand[i] = demandAll
     churnMax = Math.max(churnMax, churn)
     aovFactorMin = Math.min(aovFactorMin, mods.aovMult)
 
@@ -132,9 +175,10 @@ export function runOne(model, draws, ctx = {}) {
       if (!bottleneck) bottleneck = { limit: 'cash', month: t }
       continue
     }
-    streak = revenue >= costs ? streak + 1 : 0
+    streak = revenueAll >= costs ? streak + 1 : 0
     if (streak === 3 && breakEven === null) breakEven = t - 2
   }
 
-  return { ...out, failedAt, negativeAt, breakEven, bottleneck, shockFired: firedShocks(shocks, H), churnBase: v.churn, churnMax, aovFactorMin }
+  const places = loc ? { places: [{ id: 'launch', openedAt: 1, revenue: launchRevenue }, ...exp.map((e) => ({ id: e.p.id, openedAt: e.openedAt, revenue: e.revenue }))] } : {}
+  return { ...out, ...places, failedAt, negativeAt, breakEven, bottleneck, shockFired: firedShocks(shocks, H), churnBase: v.churn, churnMax, aovFactorMin }
 }

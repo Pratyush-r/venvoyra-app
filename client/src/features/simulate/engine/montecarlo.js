@@ -42,6 +42,11 @@ export function monteCarlo(model, opts = {}) {
   const bott = new Array(runs)
   const draws = new Array(runs)
   const meta = new Array(runs)
+  const loc = model.location
+  const nPlaces = loc ? 1 + loc.expansions.length : 0
+  const placeOpen = Array.from({ length: nPlaces }, () => new Int16Array(runs)) // month opened, 0 = never
+  const placeRev = Array.from({ length: nPlaces }, () => M())
+  const reachedAt = loc?.target ? new Int16Array(runs) : null
 
   for (let i = 0; i < runs; i++) {
     const d = drawAll(model, seed, i, posts, pins)
@@ -55,6 +60,14 @@ export function monteCarlo(model, opts = {}) {
     minCash[i] = mn
     cashSm[i] = r.cash[sm - 1]
     bott[i] = r.bottleneck
+    if (nPlaces) {
+      for (let k = 0; k < nPlaces; k++) {
+        const pl = r.places[k]
+        placeOpen[k][i] = pl.openedAt ?? 0
+        for (let m = 0; m < H; m++) placeRev[k][m][i] = pl.revenue[m]
+      }
+      if (reachedAt) reachedAt[i] = targetMonth(loc.target, r, H)
+    }
     meta[i] = { shockFired: r.shockFired, churnBase: r.churnBase, churnMax: r.churnMax, aovFactorMin: r.aovFactorMin }
   }
 
@@ -114,7 +127,9 @@ export function monteCarlo(model, opts = {}) {
   const failed = []
   for (let i = 0; i < runs; i++) if (failedAt[i]) failed.push({ run: i, failedAt: failedAt[i], activeAtFailure: active[failedAt[i] - 1][i], ...meta[i] })
 
+  const location = loc ? summariseLocation(loc, { runs, H, placeOpen, placeRev, reachedAt }) : {}
   return {
+    ...location,
     runs, seed, horizonMonths: H, survivalMonth: sm, ms: Math.round(now() - t0),
     survival, survivalCurve,
     bands,
@@ -130,4 +145,37 @@ export function monteCarlo(model, opts = {}) {
     cash24: { p10: pctOf(sorted(cashSm), 0.1), p50: pctOf(sorted(cashSm), 0.5), p90: pctOf(sorted(cashSm), 0.9) },
     failed, // for attribution only; never sent to the page
   }
+}
+
+/** First month (1-based) up to target.by where the run meets the target while trading; 0 if never. */
+export function targetMonth(target, r, H) {
+  const by = Math.min(target.by, H)
+  for (let m = 1; m <= by; m++) {
+    if (r.failedAt !== null && r.failedAt <= m) return 0
+    const x = target.kind === 'places' ? r.places.filter((p) => p.openedAt !== null && p.openedAt <= m).length
+      : target.kind === 'revenue' ? r.revenue[m - 1] : r.active[m - 1]
+    if (x >= target.value) return m
+  }
+  return 0
+}
+
+function summariseLocation(loc, { runs, H, placeOpen, placeRev, reachedAt }) {
+  const all = [loc.launch, ...loc.expansions]
+  const places = all.map((p, k) => {
+    const opened = Array.from(placeOpen[k]).filter((x) => x > 0)
+    const s = Float64Array.from(opened).sort()
+    return {
+      id: p.id, name: p.name, type: p.type,
+      openedShare: opened.length / runs,
+      medianOpen: s.length ? pctOf(s, 0.5) : null,
+      revenue: placeRev[k].map((col, m) => ({ m: m + 1, ...band(sorted(col)) })),
+    }
+  })
+  let target = null
+  if (reachedAt) {
+    const hit = Array.from(reachedAt).filter((x) => x > 0)
+    const s = Float64Array.from(hit).sort()
+    target = { ...loc.target, share: hit.length / runs, medianMonth: s.length ? pctOf(s, 0.5) : null }
+  }
+  return { places, target }
 }

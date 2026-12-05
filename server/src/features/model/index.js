@@ -10,6 +10,8 @@
  *   POST /decide             { context, council?, panel?, committee? }    final decision engine: weighs the agents' votes, hard rules, prediction report (pure code)
  *   POST /predict            { context, template }                         council, panel and committee best-effort, then decide: one call, one report
  *   POST /confidence         { context, council?, panel?, committee? }    confidence report in words; pure code, no AI
+ *   POST /place              { town, template?, context? }                 a place type and per-town factor adjustments (AI proposes, founder edits)
+ *   POST /disaster           { text, context? }                            the founder's own disaster as custom-shock fields (AI proposes, founder edits)
  *   GET  /meta               the agents, their model routes and their exact system prompts
  *
  * `context` is the client's aiContext(venture, results) plus engine_verdict or outcome_class (`input` is accepted too).
@@ -37,6 +39,8 @@ import { buildFallback, committeeFallback, councilFallback, experimentsFallback,
 import { BuildIn, BuildOut, CommitteeIn, CommitteeOut, CouncilIn, CouncilOut, ExperimentsIn, ExperimentsOut, PanelIn, PanelOut, templateFrom } from './contract.js'
 import { validated } from './http.js'
 import { createDemoCache, live, ruleBased } from './demo-cache.js'
+import { DisasterIn, translateDisaster } from './disaster.js'
+import { PlaceIn, suggestPlace } from './place.js'
 
 /** One row per agent call in ai_logs, like /api/ai does. A failed insert never affects the response. */
 const auditToSupabase = (req) => (m) =>
@@ -220,6 +224,24 @@ export function createRouter({ complete = (opts) => completeJSON(opts), audit = 
       // the screens need the agents' own outputs as well as the decision, so they come back too
       res.json({ data: { report: decide(ctx, { council, panel, committee: committeeOut }), council, competitors: councilRun?.competitors ?? [], cards: councilRun?.cards ?? [], panel, committee: committeeOut, notes, provenance } })
     } catch (e) { fail(res, e) }
+  })
+
+  /** The founder's own disaster in words -> custom-shock fields. Never a number about the outcome; fallback when there is no AI. */
+  router.post('/disaster', requireAuth, async (req, res) => {
+    const parsed = DisasterIn.safeParse(req.body ?? {})
+    if (!parsed.success) return res.status(400).json({ error: `${parsed.error.issues[0].path.join('.') || 'request'}: ${parsed.error.issues[0].message}` })
+    const r = await translateDisaster(parsed.data, { complete })
+    if (r.meta) audit(req)({ ...r.meta, agent: 'disaster' })
+    res.json({ data: r.data })
+  })
+
+  /** A named town -> place type and factor adjustments. Never an outcome number; fallback when there is no AI. */
+  router.post('/place', requireAuth, async (req, res) => {
+    const parsed = PlaceIn.safeParse(req.body ?? {})
+    if (!parsed.success) return res.status(400).json({ error: `${parsed.error.issues[0].path.join('.') || 'request'}: ${parsed.error.issues[0].message}` })
+    const r = await suggestPlace(parsed.data, { complete })
+    if (r.meta) audit(req)({ ...r.meta, agent: 'place' })
+    res.json({ data: r.data })
   })
 
   return router

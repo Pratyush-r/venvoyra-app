@@ -1209,6 +1209,22 @@ The calls and the mapping live in `client/src/features/model-api/` (`api.js`, pu
 
 Tests: `server/test/demo-cache.test.js` (10).
 
+## Places and custom disasters
+
+Two small AI routes. Both propose inputs only, never an outcome; both answer 200 with `mode: "fallback"` when there is no key.
+
+`POST /api/model/place { town, template?, context? }`
+
+```json
+{ "data": { "mode": "ai", "type": "town", "factors": { "price": 0.8 }, "reasons": { "type": "About 1 lakh people.", "price": "Wealthier than most towns." }, "provider": "groq", "model": "..." } }
+```
+
+Types: `rural`, `town`, `tier2`, `metro`. Factors (against a metro): `price`, `fixedCosts`, `unitCost`, `cac`, `referral`, `marketSize`, each clamped to half..double the type's value. Table and sources: `benchmarks/places.json`.
+
+`POST /api/model/disaster { text, context? }`: fields of a custom shock (`from`, `to`, `demand`, `units`, `aov`, `varMult`, `fixedMult`, `cpvMult`, `churnAdd`, `commissionAdd`, `oneOffCost`, `fundingDelay`) with a reason each, clamped to the ranges in `disaster.js`.
+
+`context.location` (optional, built by the client in `features/places/context.js`) is kept by `cleanContext`. `/decide` and `/predict` then return `locationChecks`: `scaling_before_proof` (a fixed-month expansion before the median break-even month) and `thin_market` (the launch place's triers are fewer than the customers needed to cover fixed costs and marketing). Findings, not ceilings on the verdict. The shared agent rules ask every agent to judge the launch place on its own figures and each expansion as a separate risk.
+
 ## Open items
 
 1. **Audience profiles are partly sourced, from secondary sources** (2026-12-05). Each profile in `audiences/*.json` lists its `sources[]` with links, a `derivation` and a `confidence` (fair, weak or unsourced). Two stay unsourced and are skipped by the panel: `gym_goer` (no source for how often they buy) and `solo_gp_clinic` (no source for practice revenue). d2c frequencies are spend divided by listed pack prices. All figures come from news, aggregators and company surveys: replace them with primary data (Redseer, Statista/Rakuten, filings) when available. Each library has 3 or 4 profiles, not the plan's 8 to 12.

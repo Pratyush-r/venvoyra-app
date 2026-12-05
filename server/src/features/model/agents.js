@@ -14,6 +14,7 @@
  * first; every agent, the judge included, on Gemini). The judge is therefore NOT on a different model family; each
  * committee answer says so in `judgeIndependence` (model-metadata.js). Override in server/.env.
  */
+import { PLACES } from './place.js'
 import { buildOut, committeeOut, customerOut, executionerOut, experimentsOut, positioningOut, pricingOut } from './schemas.js'
 import { AgentError, clamp, founderPrice, round, safeKey, str } from './validate.js'
 import { LIMITS, benchmarkFor } from './benchmarks.js'
@@ -171,7 +172,8 @@ export const builder = {
   maxTokens: 1800,
   schema: buildOut,
   system: BUILDER,
-  input: (req) => ({ idea: req.idea, city: req.city, business_type: req.template, price_inr: req.price ?? null, capital_inr: req.capital ?? null, marketing_inr_per_month: req.marketing ?? null, team_size: req.team ?? null, benchmarks: benchmarkFor(req.template) }),
+  input: (req) => ({ idea: req.idea, city: req.city, business_type: req.template, price_inr: req.price ?? null, capital_inr: req.capital ?? null, marketing_inr_per_month: req.marketing ?? null, team_size: req.team ?? null, benchmarks: benchmarkFor(req.template),
+    ...(req.placeType ? { place_type: req.placeType, place_factors_vs_metro: placeFactors(req.placeType), place_note: 'Benchmarks are mostly metro figures: scale rent, wages, price, CAC and market size by place_factors_vs_metro for this place.' } : {}) }),
   normalize(o, req) {
     const pack = benchmarkFor(req.template)
     const seen = new Set()
@@ -255,4 +257,9 @@ export function cleanAssumption(key, [a, b, c], note, pack) {
   if (clamped) Object.assign(out, { clamped: true, original: { low: round(asked[0], 4), likely: round(asked[1], 4), high: round(asked[2], 4) } })
   if (flag) out.flag = flag
   return out
+}
+
+/** The factor values for one place type, for the Model Builder. */
+function placeFactors(type) {
+  return Object.fromEntries(Object.entries(PLACES.factors).map(([k, f]) => [k, f.values[type]]))
 }

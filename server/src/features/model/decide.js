@@ -13,6 +13,7 @@
  * winners compound faster than instinct expects; a second business can be forming inside the first; deal mechanics are not
  * the business; and the return is in keeping what you win. The weights and thresholds below are our calibration choices.
  */
+import { locationChecks } from './place.js'
 import { MAX_VERDICT, VERDICTS } from './committee.js'
 import { confidenceReport } from './confidence.js'
 import { founderPrice, num, round } from './validate.js'
@@ -247,6 +248,7 @@ export function decide(ctx, extra = {}) {
     constraints: [...ceilings.map((c) => ({ ...c, applied: rank(c.ceiling) < rank(voted) })), ...(softened ? [{ id: 'asymmetry_softener', applied: true, why: 'Pass moved to Test first: right-skewed result with survival of at least 40%.' }] : [])],
     dissent,
     mistakeAudit: mistakeAudit(ctx, { council, committee }, unit, sk, voters),
+    locationChecks: locationChecks(ctx),
     prediction: prediction(ctx, unit, sk),
     whatWouldProveThisWrong: [
       ...(ex?.killTest ? [{ signal: ex.killTest, killLine: ex.killLine }] : []),

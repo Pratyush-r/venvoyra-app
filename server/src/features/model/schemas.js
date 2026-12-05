@@ -114,5 +114,6 @@ export const buildRequest = z.preprocess(
     capital: founderNumber('capital', { min: 0, max: 1e11 }),
     marketing: founderNumber('marketingBudget', { min: 0, max: 1e9, allowZero: true }),
     team: founderNumber('teamSize', { min: 1, max: 10_000, integer: true, allowZero: true }),
+    placeType: z.enum(['rural', 'town', 'tier2', 'metro']).optional(),
   })
 )

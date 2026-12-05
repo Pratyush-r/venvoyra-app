@@ -5,6 +5,7 @@
 import { api } from '@/lib/api.js'
 import { aiContext } from '@/lib/sim/context.js'
 import { verdictOf } from '@/lib/sim/next.js'
+import { locationContext } from '../places/context.js'
 
 const TEMPLATES = { kitchen: 'kitchen', d2c: 'd2c', saas: 'saas' }
 export const modelTemplate = (venture) => TEMPLATES[venture.template] ?? 'd2c'
@@ -16,6 +17,7 @@ export function modelContext(venture, results, { strategies, failures } = {}) {
     strategies: (strategies?.rows ?? []).map((r) => ({ name: r.label, survival: Math.round(r.survival * 100) / 100 })),
     failure_causes: failures?.causes ?? [],
     outcome_class: verdictOf(results).id, // the server maps Rethink to Fragile and Risky to Unproven
+    ...(venture.location ? { location: locationContext(venture, results) } : {}),
   }
 }
 

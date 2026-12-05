@@ -17,6 +17,8 @@
  */
 import { monteCarlo as v2MonteCarlo } from './montecarlo.js'
 import { runOne } from './run.js'
+import { normalizeCustom } from './custom.js'
+import { PLACE_TYPES, normalizeLocation, ratio } from './places.js'
 import { evidenceScore, pickValues } from '../../../lib/sim/engineV1.js'
 
 const HORIZON = 36
@@ -49,6 +51,15 @@ const KEYS = {
 }
 const pinned = (key, v, unit = 'rate') => ({ key, label: key, unit, low: v, likely: v, high: v, source: 'your_input' })
 
+/**
+ * The venture's switched-on shocks as engine shocks: built-in ids through SHOCK, and the founder's own disasters (ids in
+ * `shocks` that name an entry of `customShocks`) as normalised custom shocks. Ids that match nothing are dropped.
+ */
+export function shocksOf(ctx) {
+  const customs = new Map((ctx.customShocks ?? []).map((c) => [c.id, c]))
+  return (ctx.shocks ?? []).map((s) => SHOCK[s] ?? (customs.has(s) ? normalizeCustom(customs.get(s)) : null)).filter(Boolean)
+}
+
 const cache = new WeakMap()
 /** A venture-like context ({ ...venture, levers, shocks }) as an engine model. Cached per context object. */
 export function ventureToModel(ctx) {
@@ -64,8 +75,8 @@ export function ventureToModel(ctx) {
     capital: { founderCash: capital * 0.7, funding: [{ amount: capital * 0.3, month: 0 }] },
     marketing: { monthlySpend: ctx.levers?.marketing ?? 0, costPerVisitor: 1, source: 'your_input', refSpend: ctx.refMarketing || undefined },
     assumptions, capacity: { unitsPerDay: null, source: 'your_input' }, competitors: [],
-    shocks: (ctx.shocks ?? []).map((s) => SHOCK[s]).filter(Boolean), scenario: 'base', experiments: [], strategies: [],
-    bass: { p: 0.03, q: 0.38, replenish: true }, paymentLag: ctx.paymentLag ?? 0, elasticity: ctx.elasticity ?? 1.5,
+    shocks: shocksOf(ctx), scenario: 'base', experiments: [], strategies: [],
+    bass: { p: 0.03, q: 0.38, replenish: true }, location: normalizeLocation(ctx.location), paymentLag: ctx.paymentLag ?? 0, elasticity: ctx.elasticity ?? 1.5,
   }
   const mult = ctx.levers?.priceMult ?? 1
   const aov = assumptions.find((a) => a.key === 'aov')
@@ -114,6 +125,10 @@ export function monteCarlo(venture, { runs = 2000, seed = 7, levers, shocks } = 
     medianDeath: median(r.failed.map((f) => f.failedAt)),
     bottleneck: { share: r.bottlenecks.capacity, firstMonth: r.bottlenecks.medianMonth.capacity },
     engine: 'v2',
+    ...(r.places ? {
+      places: r.places.map((p) => ({ ...p, revenue: p.revenue.map((b) => ({ m: b.m, p10: b.p10, p50: b.p50, p90: b.p90 })) })),
+      target: r.target,
+    } : {}),
   }
 }
 
@@ -166,4 +181,53 @@ export function analyse(venture, opts = {}) {
   const sc = scenarios(venture, opts)
   const sens = sensitivity(venture, opts)
   return { mc, scenarios: sc, sens, evidence: evidenceScore(venture, sens) }
+}
+
+/** venture assumption key for each place factor */
+const FACTOR_KEY = { price: 'price', fixedCosts: 'fixedCosts', unitCost: 'unitCost', cac: 'cac', referral: 'referral', marketSize: 'marketSize' }
+
+/** The same venture launched in a place of another type: launch assumptions rescaled by the factor ratio, expansions unchanged. */
+export function relaunchAs(venture, type) {
+  const loc = normalizeLocation(venture.location)
+  if (!loc || loc.launch.type === type) return venture
+  const to = { type } // a plain place of that type (the founder's own factor edits belong to their real town)
+  const scale = Object.fromEntries(Object.entries(FACTOR_KEY).map(([f, key]) => [key, ratio(loc.launch, to, f)]))
+  return {
+    ...venture,
+    assumptions: venture.assumptions.map((a) => (scale[a.key] ? { ...a, low: a.low * scale[a.key], likely: a.likely * scale[a.key], high: a.high * scale[a.key] } : a)),
+    location: { ...venture.location, launch: { ...venture.location.launch, type, factors: {} } },
+  }
+}
+
+const TIMINGS = [
+  { id: 'never', label: 'Never expand' },
+  { id: 'plan', label: 'Your plan' },
+  { id: 'm6', label: 'Month 6', month: 6 },
+  { id: 'm12', label: 'Month 12', month: 12 },
+  { id: 'm18', label: 'Month 18', month: 18 },
+  { id: 'profit3', label: 'After 3 profitable months' },
+]
+
+/**
+ * Where to launch and when to expand, all on the same seeds (common random numbers), so differences are the choice, not luck.
+ * With a fixed month, later places open 6 months apart (month 12 means 12, 18, 24).
+ * @returns { launch: [{ type, current, survival, target, cash36 }], timing: [{ id, label, survival, target, cash36 }] } or null with no location
+ */
+export function compareLocations(venture, { runs = 1000, seed = 7 } = {}) {
+  const loc = normalizeLocation(venture.location)
+  if (!loc) return null
+  const row = (v) => {
+    const r = monteCarlo(v, { runs, seed })
+    return { survival: r.survival, target: r.target ? r.target.share : null, cash36: r.months[HORIZON - 1].p50 }
+  }
+  const launch = PLACE_TYPES.map((type) => ({ type, current: type === loc.launch.type, ...row(relaunchAs(venture, type)) }))
+  const exps = venture.location.expansions ?? []
+  const timing = !exps.length ? [] : TIMINGS.map((t) => {
+    let expansions = exps
+    if (t.id === 'never') expansions = []
+    else if (t.month) expansions = exps.map((e, i) => ({ ...e, start: { kind: 'month', month: t.month + 6 * i } }))
+    else if (t.id === 'profit3') expansions = exps.map((e) => ({ ...e, start: { kind: 'afterProfit', months: 3 } }))
+    return { id: t.id, label: t.label, ...row({ ...venture, location: { ...venture.location, expansions } }) }
+  })
+  return { launch, timing }
 }

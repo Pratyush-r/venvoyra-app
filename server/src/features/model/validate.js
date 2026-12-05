@@ -80,6 +80,7 @@ export function cleanContext(body) {
     strategies: list(c.strategies, 8, (x) => str(x?.name, 80) && { name: str(x.name, 80), survival: num(x.survival) }),
     failure_causes: deepClean(c.failure_causes ?? [], 3),
     outcome_class: outcome,
+    ...(isObj(c.location) ? { location: deepClean(c.location, 3) } : {}), // places and their results, built by the client
   }
 }
 

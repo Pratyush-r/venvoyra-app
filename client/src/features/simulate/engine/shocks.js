@@ -6,6 +6,11 @@
  * tone: 'down' hurts, 'up' helps. The factors are our calibration choices, stated on screen, not measured constants.
  */
 import { scenarioOf } from './scenarios.js'
+import { activeAt } from './custom.js'
+
+/** Custom shocks (custom.js) travel in the same list as built-in ids, as objects already normalised by normalizeCustom(). */
+const customsIn = (list) => list.filter((s) => s && typeof s === 'object' && s.custom)
+const idsIn = (list) => list.filter((s) => typeof s === 'string')
 
 export const SHOCKS = {
   priceWar: { id: 'priceWar', label: 'Competitor price war', from: 6, detail: 'Price falls 15% (or to the cheapest rival) and churn rises 3 points from month 6', competitor: true, tone: 'down' },
@@ -29,15 +34,16 @@ export function priceWarFactor(model, aov) {
   return Math.min(0.85, Math.max(0.5, Math.min(...rivals) / aov))
 }
 
-export function modifiersAt(t, shockIds, scenarioId, { model, aov }) {
+export function modifiersAt(t, shockList, scenarioId, { model, aov }) {
   const sc = scenarioOf(scenarioId)
+  const shockIds = idsIn(shockList)
   const on = (id) => shockIds.includes(id) && SHOCKS[id] && t >= SHOCKS[id].from && (SHOCKS[id].to === undefined || t <= SHOCKS[id].to)
   let demand = 1, units = 1
   for (const id of shockIds) {
     const s = SHOCKS[id]
     if (s && on(id) && s.demand !== undefined) { demand *= s.demand; units *= s.units ?? 1 }
   }
-  return {
+  const m = {
     aovMult: on('priceWar') ? priceWarFactor(model, aov) : 1,
     churnAdd: on('priceWar') ? 0.03 : 0,
     varMult: (on('supplyCost') ? 1.3 : 1) * sc.supply,
@@ -46,11 +52,25 @@ export function modifiersAt(t, shockIds, scenarioId, { model, aov }) {
     demandMult: sc.demand * demand,
     unitsMult: units,
     cacMult: sc.cac,
+    fixedMult: 1,
+    oneOffCost: 0,
   }
+  // custom shocks stack with everything else: multipliers multiply, added points add, a one-off cost lands in its first month
+  for (const c of customsIn(shockList)) {
+    if (!activeAt(c, t)) continue
+    m.demandMult *= c.demand; m.unitsMult *= c.units; m.aovMult *= c.aov; m.varMult *= c.varMult
+    m.fixedMult *= c.fixedMult; m.cpvMult *= c.cpvMult; m.churnAdd += c.churnAdd; m.commissionAdd += c.commissionAdd
+    if (t === c.from) m.oneOffCost += c.oneOffCost
+  }
+  return m
 }
 
 /** Months added to every funding date. */
-export const fundingDelay = (shockIds, scenarioId) => (shockIds.includes('fundingDelay') ? 6 : 0) + scenarioOf(scenarioId).fundingDelay
+export const fundingDelay = (shockList, scenarioId) =>
+  (shockList.includes('fundingDelay') ? 6 : 0) + customsIn(shockList).reduce((s, c) => s + c.fundingDelay, 0) + scenarioOf(scenarioId).fundingDelay
 
 /** Shocks that actually take effect inside the horizon. */
-export const firedShocks = (shockIds, horizon) => shockIds.filter((id) => SHOCKS[id] && SHOCKS[id].from <= horizon)
+export const firedShocks = (shockList, horizon) => [
+  ...idsIn(shockList).filter((id) => SHOCKS[id] && SHOCKS[id].from <= horizon),
+  ...customsIn(shockList).filter((c) => c.from <= horizon).map((c) => c.id),
+]

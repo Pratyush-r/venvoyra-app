@@ -6,6 +6,7 @@ import { FanChart, SurvivalChart, ScenarioChart, DecisionMap } from '@/component
 import { SHOCKS, decisionMap } from '@/lib/sim/engine.js'
 import { TEMPLATES } from '@/lib/sim/templates.js'
 import { recommendations } from '@/lib/sim/explain.js'
+import { CustomShockEditor, CustomShockList } from './CustomShock.jsx'
 
 function Slider({ label, value, display, min, max, step, onChange, hint }) {
   return (
@@ -21,7 +22,8 @@ export default function Simulator() {
   const { venture, results, update, stale } = useVenture()
   const [chart, setChart] = useState('Cash range')
   const [showMap, setShowMap] = useState(false)
-  const shocksKey = venture?.shocks.join(',')
+  const [editing, setEditing] = useState(null) // a saved custom shock being edited, or null
+  const shocksKey = venture?.shocks.join(',') + JSON.stringify(venture?.customShocks ?? [])
   const map = useMemo(() => (showMap && venture ? decisionMap(venture) : null),
     // the map depends on assumptions, shocks and capital — not on the price/spend sliders it searches over
     [showMap, venture?.assumptions, shocksKey, venture?.levers.capital]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,6 +69,10 @@ export default function Simulator() {
               )
             })}
           </ul>
+          <div className="mt-4 grid gap-3 border-t border-rule pt-4">
+            <CustomShockList venture={venture} update={update} onEdit={setEditing} />
+            <CustomShockEditor key={editing?.id ?? 'new'} venture={venture} results={results} update={update} editing={editing} onDone={() => setEditing(null)} />
+          </div>
         </Card>
       </div>
 

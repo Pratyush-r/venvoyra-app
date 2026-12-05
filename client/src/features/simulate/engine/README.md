@@ -73,6 +73,42 @@ How a venture becomes a v2 model (`ventureToModel`): the venture's own assumptio
 
 With the flag on, the screens' stress lab lists `legacy.js` `SHOCK_LIST` (exported by `lib/sim/engine.js` as `SHOCKS`): the original five with labels that match v2's magnitudes, plus viral, rivalEntry, squeeze and channelLoss. Flag off, the original list is unchanged. adCosts and commissionRise are not on the screens (the original venture has no cost-per-visitor or aggregator split).
 
+## Custom shocks: the founder's own disaster
+
+The stress lab has a text box. What the founder types never reaches the engine; only fields do:
+
+1. **Words to fields.** `POST /api/model/disaster` (server, `features/model/disaster.js`) asks the AI for the fields below and clamps them. With no key, or if the AI fails, it answers `mode: "fallback"` and the client uses `parseDisaster()` in `custom.js`, a keyword reader that names the rules it matched. The AI never sees or gives a survival figure.
+2. **The founder checks every field** (`CustomShock.jsx`), with the reason for each. Unused fields are hidden behind "Show all".
+3. **Preview** runs the engine on the headline's 2,000 futures and seed, with and without the shock.
+4. **Saved** on the venture as `customShocks` (whole objects), switched on by putting the id in `shocks`, like a built-in shock. `legacy.js` `shocksOf()` resolves them; `normalizeCustom()` clamps again.
+
+| Field | Means | Range |
+|---|---|---|
+| from, to | months affected (to = null: to the end) | 1 to 36 |
+| demand | x new customers | 0 to 3 |
+| units | x orders from existing customers | 0 to 3 |
+| aov | x price charged | 0.3 to 1.5 |
+| varMult | x cost per unit | 0.5 to 3 |
+| fixedMult | x fixed monthly costs (new in run.js) | 0.5 to 3 |
+| cpvMult | x cost to win a customer | 0.5 to 4 |
+| churnAdd | + share of customers lost a month | 0 to 0.3 |
+| commissionAdd | + share of each sale taken | 0 to 0.3 |
+| oneOffCost | rupees paid once, in month `from` (new in run.js) | 0 to 10 crore |
+| fundingDelay | months every funding event is late | 0 to 18 |
+
+Custom shocks stack with built-in ones (multipliers multiply, points add). They run only with the flag on; with it off the box offers to switch the new engine on. The keyword reader's factors are calibration choices: a natural disaster, for example, suggests -60% new customers, -50% orders and a one-off of two months of fixed costs, which on the kitchen sample takes survival from 75% to 3%. Tests: `__tests__/custom.test.js`, `server/test/disaster.test.js` (which also checks the server's ranges match `CUSTOM_FIELDS`).
+
+## Location and expansion
+
+Design: `docs/superpowers/specs/2026-12-05-location-and-expansion-design.md`. Screen: `features/places` ("Places and scale").
+
+- `places.js`: four place types (`rural`, `town`, `tier2`, `metro`) and six factors against a metro. The founder's sheet describes the **launch** place; an expansion place uses the launch draw x `factor[place] / factor[launch]`, so a good future is good everywhere. A place's own factor edits (founder or AI) are clamped to half..double its type's value; `market` sets its reachable customers directly. Sources: `server/src/features/model/benchmarks/places.json` (price: MoSPI HCES 2022-23; rent and wages: PLFS and Cushman & Wakefield; the rest are calibration choices, labelled on screen). `server/test/places.test.js` keeps the two tables equal.
+- `run.js`: each open expansion place has its own customers, Bass clock from its opening month, market ceiling, capacity (the launch place's: a new outlet), price, unit cost, CAC, word of mouth, fixed costs and marketing. Cash, failure, the bridge rule and break-even stay company-wide. Opening: a fixed month opens regardless (its setup cost can sink the company: a real risk); `afterProfit` waits for N profitable months in a row **and** cash for the setup cost plus 3 months of the new place's running costs. Without that cushion, opening with the last rupee killed the company the month the place opened, and "after profit" came out worse than a fixed month 12 (28% vs 49% survival on the sample); with it, 75%.
+- `montecarlo.js`: `places[]` (share of futures that opened it, median opening month, revenue bands) and `target` (share reaching it by `by`, median month). A target counts the launch place; a run that has failed by a month cannot reach it then.
+- `legacy.js`: `compareLocations()` (launch in each type, sheet rescaled; expansion never / plan / month 6, 12, 18 / after 3 profitable months; later places 6 months apart) on the same seeds; `relaunchAs()`.
+- No location: identical outputs (tested). Flag-on only.
+- Deviation from the design: per-place edits are factor edits (and `market`), not per-assumption ranges; simpler to show and to clamp.
+
 ## Modules
 
 | File | What it does |

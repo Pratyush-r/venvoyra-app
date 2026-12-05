@@ -12,6 +12,7 @@ import { aiContext } from '@/lib/sim/context.js'
 import { failureAnalysis } from '@/lib/sim/next.js'
 import { decide, modelContext } from '../model-api/api.js'
 import './report.css'
+import { PLACE_LABELS, normalizeLocation } from '../simulate/engine/places.js'
 
 /** Written from the figures alone when no AI is configured — same shape as the AI memo. */
 function localMemo(venture, results) {
@@ -157,6 +158,21 @@ export default function Reports() {
             </tbody>
           </table>
         </section>
+
+        {(() => {
+          const loc = normalizeLocation(venture.location)
+          if (!loc) return null
+          const name = (p) => p.name || PLACE_LABELS[p.type]
+          const t = loc.target, out = (id) => mc.places?.find((p) => p.id === id)
+          return (
+            <section className="avoid-break border-b border-rule py-7">
+              <div className="flex items-baseline justify-between"><h2 className="report-h">Location plan</h2><span className="text-[12px] text-ink-3">Full detail: Places and scale</span></div>
+              <p className="mt-3 text-[14px]">Launch in {name(loc.launch)} ({PLACE_LABELS[loc.launch.type].toLowerCase()}){loc.expansions.map((e) => `, then ${name(e)} (${PLACE_LABELS[e.type].toLowerCase()}) ${e.start.kind === 'month' ? `in month ${e.start.month}` : `after ${e.start.months} profitable months`}`).join('')}.</p>
+              {loc.expansions.length > 0 && <p className="mt-1 text-[13px] text-ink-2">{loc.expansions.map((e) => { const o = out(e.id); return o ? `${name(e)} opens in ${pct(o.openedShare)} of futures${o.medianOpen ? `, typically month ${o.medianOpen}` : ''}` : null }).filter(Boolean).join('; ')}.</p>}
+              {t && <p className="mt-1 text-[13px] text-ink-2">Target: {t.kind === 'places' ? `${t.value} places open` : t.kind === 'revenue' ? `${lakh(t.value)} revenue in a month` : `${t.value.toLocaleString('en-IN')} active customers`} by month {t.by}. Reached in <span className="num">{pct(mc.target?.share ?? 0)}</span> of futures{mc.target?.medianMonth ? `, typically month ${mc.target.medianMonth}` : ''}.</p>}
+            </section>
+          )
+        })()}
 
         <section className="grid grid-cols-3 gap-8 border-b border-rule py-7">
           <List title="Strengths" items={memo.strengths} />
