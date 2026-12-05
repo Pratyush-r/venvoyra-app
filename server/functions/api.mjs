@@ -9,7 +9,8 @@ export const config = { path: '/api/*' }
 let handle
 async function express() {
   if (handle) return handle
-  const { app } = await createApp()
+  // Netlify bundles this file, so name the feature folders by their place in the deploy (server/src/features).
+  const { app } = await createApp({ featuresDir: new URL('../src/features/', import.meta.url) })
   app.set('trust proxy', 1) // behind Netlify's proxy
   handle = serverless(app, {
     request(req) {

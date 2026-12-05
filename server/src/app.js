@@ -12,9 +12,11 @@ import { supabaseAdmin } from './lib/supabase.js'
 /**
  * The Express app, without listening: index.js listens on a port (local, Render), netlify/functions/api.mjs wraps it as a
  * Netlify Function. Feature folders are found on disk, so the function ships server/src with its layout intact.
- * @returns {{ app: import('express').Express, loaded: string[] }}
+ * @param {{ featuresDir?: URL }} [opts] where the feature folders are; the Netlify function passes it, because its
+ *   bundle no longer sits next to them
+ * @returns {Promise<{ app: import('express').Express, loaded: string[] }>}
  */
-export async function createApp() {
+export async function createApp({ featuresDir = new URL('./features/', import.meta.url) } = {}) {
   const app = express()
   app.use(helmet())
   app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(',') || true }))
@@ -31,9 +33,10 @@ export async function createApp() {
   // ── features: every folder in src/features with an index.js is mounted at /api/<id> ──
   // Folders starting with "_" are templates and are skipped.
   const loaded = []
-  for (const dir of readdirSync(new URL('./features/', import.meta.url))) {
-    if (dir.startsWith('_') || !existsSync(new URL(`./features/${dir}/index.js`, import.meta.url))) continue
-    const f = (await import(`./features/${dir}/index.js`)).default
+  for (const dir of readdirSync(featuresDir)) {
+    const entry = new URL(`./${dir}/index.js`, featuresDir)
+    if (dir.startsWith('_') || !existsSync(entry)) continue
+    const f = (await import(entry.href)).default
     if (!f || f.disabled) continue
     app.use(`/api/${f.id || dir}`, f.router)
     allowTables(f.tables)
