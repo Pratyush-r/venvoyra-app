@@ -9,6 +9,9 @@
   NODE_VERSION = "22"
   # The v2 engine: custom stress-lab disasters and Places and scale run on it
   VITE_ENGINE = "v2"
+  # Netlify's secret scan: only VERTEX_API_KEY is a real secret. These settings also appear in the code and docs
+  # (the project name is inside "venvyora"), which would otherwise stop every deploy.
+  SECRETS_SCAN_OMIT_KEYS = "VERTEX_PROJECT,VERTEX_LOCATION,LLM_ROUTE_JSON,LLM_ROUTE_CHAT,LLM_ROUTE_REASON,LLM_ROUTE_FAST,LLM_ROUTE_VISION"
 
 [functions]
   directory = "server/functions"
