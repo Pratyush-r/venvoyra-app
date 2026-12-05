@@ -1,0 +1,16 @@
+# Netlify: build the React client in client/ and publish its dist/ folder.
+# This file overrides the build settings in the Netlify dashboard.
+[build]
+  base = "client"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 needs Node 20.19+ or 22.12+
+  NODE_VERSION = "22"
+
+# The app uses hash routes (/#/app/...), but send any deep link to the app instead of a 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
