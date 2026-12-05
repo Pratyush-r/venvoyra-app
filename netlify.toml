@@ -1,13 +1,25 @@
-# Netlify: build the React client in client/ and publish its dist/ folder.
-# This file overrides the build settings in the Netlify dashboard.
+# Netlify: the React client (client/) as the site, and the Express API (server/) as a Netlify Function at /api/*.
+# This file overrides the build settings in the Netlify dashboard. Set API keys under Site configuration -> Environment variables.
 [build]
-  base = "client"
-  command = "npm run build"
-  publish = "dist"
+  command = "npm ci --prefix client && npm ci --prefix server --omit=dev && npm --prefix client run build"
+  publish = "client/dist"
 
 [build.environment]
   # Vite 8 needs Node 20.19+ or 22.12+
   NODE_VERSION = "22"
+
+[functions]
+  directory = "server/functions"
+  # nft keeps server/src's folder layout, which the API needs: it finds features and JSON files on disk.
+  node_bundler = "nft"
+  included_files = ["server/src/**", "server/node_modules/**"]
+
+# The API first, then the single-page app for everything else.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
 
 # The app uses hash routes (/#/app/...), but send any deep link to the app instead of a 404.
 [[redirects]]
